@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>滚球闯关小游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .game-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding: 10px 20px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+
+        .info-item {
+            font-size: 16px;
+            color: #555;
+        }
+
+        .info-item span {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        canvas {
+            border: 3px solid #ddd;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .controls {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 10px;
+        }
+
+        .controls p {
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .key-hints {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .key {
+            background: #fff;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            padding: 8px 12px;
+            font-weight: bold;
+            color: #555;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background: white;
+            padding: 40px 60px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal h2 {
+            font-size: 32px;
+            margin-bottom: 20px;
+        }
+
+        .modal p {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .modal button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .modal button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .victory h2 {
+            color: #10b981;
+        }
+
+        .defeat h2 {
+            color: #ef4444;
+        }
+
+        .start h2 {
+            color: #667eea;
+        }
+
+        .level-complete h2 {
+            color: #f59e0b;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎮 滚球闯关小游戏</h1>
+        
+        <div class="game-info">
+            <div class="info-item">关卡: <span id="level">1</span>/3</div>
+            <div class="info-item">用时: <span id="timer">0</span>秒</div>
+            <div class="info-item">总时间: <span id="total-time">0</span>秒</div>
+        </div>
+        
+        <canvas id="gameCanvas" width="600" height="600"></canvas>
+        
+        <div class="controls">
+            <p>使用方向键控制小球移动</p>
+            <div class="key-hints">
+                <span class="key">↑</span>
+                <span class="key">↓</span>
+                <span class="key">←</span>
+                <span class="key">→</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 开始界面 -->
+    <div id="startScreen" class="overlay">
+        <div class="modal start">
+            <h2>🎮 滚球闯关小游戏</h2>
+            <p>控制蓝色小球穿越迷宫<br>避开红色陷阱，到达绿色终点</p>
+            <p style="font-size: 14px; color: #999;">关卡共3关，难度递增</p>
+            <button onclick="startGame()">开始游戏</button>
+        </div>
+    </div>
+
+    <!-- 关卡完成界面 -->
+    <div id="levelCompleteScreen" class="overlay hidden">
+        <div class="modal level-complete">
+            <h2>🎉 关卡完成！</h2>
+            <p>本关用时: <span id="levelTime">0</span> 秒</p>
+            <p>准备进入下一关...</p>
+            <button onclick="nextLevel()">下一关</button>
+        </div>
+    </div>
+
+    <!-- 胜利界面 -->
+    <div id="victoryScreen" class="overlay hidden">
+        <div class="modal victory">
+            <h2>🏆 恭喜通关！</h2>
+            <p>你成功通过了所有关卡！</p>
+            <p>总用时: <span id="victoryTime">0</span> 秒</p>
+            <button onclick="restartGame()">再玩一次</button>
+        </div>
+    </div>
+
+    <!-- 失败界面 -->
+    <div id="defeatScreen" class="overlay hidden">
+        <div class="modal defeat">
+            <h2>💀 游戏结束</h2>
+            <p>你踩到了陷阱！</p>
+            <button onclick="restartLevel()">重新开始本关</button>
+        </div>
+    </div>
+
+    <script>
+        // ========== 游戏配置 ==========
+        const CONFIG = {
+            CELL_SIZE: 40,
+            BALL_RADIUS: 15,
+            BALL_SPEED: 3,
+            WALL_COLOR: '#333333',
+            BALL_COLOR: '#3b82f6',
+            TRAP_COLOR: '#ef4444',
+            GOAL_COLOR: '#10b981',
+            BACKGROUND_COLOR: '#fafafa'
+        };
+
+        // ========== 游戏状态 ==========
+        const GameState = {
+            START: 'start',
+            PLAYING: 'playing',
+            LEVEL_COMPLETE: 'level_complete',
+            VICTORY: 'victory',
+            DEFEAT: 'defeat'
+        };
+
+        // ========== 游戏核心类 ==========
+        class Game {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.currentLevel = 1;
+                this.totalLevels = 3;
+                this.state = GameState.START;
+                this.timer = 0;
+                this.totalTime = 0;
+                this.lastTime = 0;
+                this.keys = {};
+                
+                this.initEventListeners();
+            }
+
+            // 初始化事件监听
+            initEventListeners() {
+                document.addEventListener('keydown', (e) => {
+                    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                        e.preventDefault();
+                        this.keys[e.key] = true;
+                    }
+                });
+
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.key] = false;
+                });
+            }
+
+            // 开始游戏
+            start() {
+                this.currentLevel = 1;
+                this.totalTime = 0;
+                this.loadLevel(this.currentLevel);
+                this.state = GameState.PLAYING;
+                this.hideAllScreens();
+                this.gameLoop();
+            }
+
+            // 加载关卡
+            loadLevel(level) {
+                this.currentLevel = level;
+                this.timer = 0;
+                this.maze = new Maze(level);
+                this.ball = new Ball(
+                    this.maze.startX * CONFIG.CELL_SIZE + CONFIG.CELL_SIZE / 2,
+                    this.maze.startY * CONFIG.CELL_SIZE + CONFIG.CELL_SIZE / 2
+                );
+                this.updateUI();
+            }
+
+            // 下一关
+            nextLevel() {
+                if (this.currentLevel < this.totalLevels) {
+                    this.currentLevel++;
+                    this.loadLevel(this.currentLevel);
+                    this.state = GameState.PLAYING;
+                    this.hideAllScreens();
+                    this.lastTime = performance.now();
+                }
+            }
+
+            // 重新开始当前关卡
+            restartLevel() {
+                this.totalTime -= this.timer;
+                this.loadLevel(this.currentLevel);
+                this.state = GameState.PLAYING;
+                this.hideAllScreens();
+                this.lastTime = performance.now();
+            }
+
+            // 游戏主循环
+            gameLoop(timestamp = performance.now()) {
+                if (this.state !== GameState.PLAYING) return;
+
+                const deltaTime = (timestamp - this.lastTime) / 1000;
+                this.lastTime = timestamp;
+
+                // 更新计时器
+                this.timer += deltaTime;
+                this.totalTime += deltaTime;
+                this.updateUI();
+
+                // 处理输入
+                this.handleInput();
+
+                // 检测碰撞
+                this.checkCollisions();
+
+                // 渲染
+                this.render();
+
+                requestAnimationFrame((t) => this.gameLoop(t));
+            }
+
+            // 处理键盘输入
+            handleInput() {
+                let dx = 0;
+                let dy = 0;
+
+                if (this.keys['ArrowUp']) dy -= CONFIG.BALL_SPEED;
+                if (this.keys['ArrowDown']) dy += CONFIG.BALL_SPEED;
+                if (this.keys['ArrowLeft']) dx -= CONFIG.BALL_SPEED;
+                if (this.keys['ArrowRight']) dx += CONFIG.BALL_SPEED;
+
+                // 对角移动归一化
+                if (dx !== 0 && dy !== 0) {
+                    const factor = 1 / Math.sqrt(2);
+                    dx *= factor;
+                    dy *= factor;
+                }
+
+                this.moveBall(dx, dy);
+            }
+
+            // 移动小球（带碰撞检测）
+            moveBall(dx, dy) {
+                // 先尝试X方向移动
+                const newX = this.ball.x + dx;
+                if (!this.checkWallCollision(newX, this.ball.y)) {
+                    this.ball.x = newX;
+                }
+
+                // 再尝试Y方向移动
+                const newY = this.ball.y + dy;
+                if (!this.checkWallCollision(this.ball.x, newY)) {
+                    this.ball.y = newY;
+                }
+            }
+
+            // 检测墙壁碰撞
+            checkWallCollision(x, y) {
+                const ballLeft = x - CONFIG.BALL_RADIUS;
+                const ballRight = x + CONFIG.BALL_RADIUS;
+                const ballTop = y - CONFIG.BALL_RADIUS;
+                const ballBottom = y + CONFIG.BALL_RADIUS;
+
+                // 检查四个角所在的格子
+                const corners = [
+                    { x: ballLeft, y: ballTop },
+                    { x: ballRight, y: ballTop },
+                    { x: ballLeft, y: ballBottom },
+                    { x: ballRight, y: ballBottom }
+                ];
+
+                for (const corner of corners) {
+                    const gridX = Math.floor(corner.x / CONFIG.CELL_SIZE);
+                    const gridY = Math.floor(corner.y / CONFIG.CELL_SIZE);
+
+                    if (this.maze.isWall(gridX, gridY)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            // 检测陷阱和终点碰撞
+            checkCollisions() {
+                const gridX = Math.floor(this.ball.x / CONFIG.CELL_SIZE);
+                const gridY = Math.floor(this.ball.y / CONFIG.CELL_SIZE);
+
+                // 检查陷阱
+                if (this.maze.isTrap(gridX, gridY)) {
+                    this.gameOver();
+                    return;
+                }
+
+                // 检查终点
+                if (this.maze.isGoal(gridX, gridY)) {
+                    this.levelComplete();
+                }
+            }
+
+            // 关卡完成
+            levelComplete() {
+                this.state = GameState.LEVEL_COMPLETE;
+                document.getElementById('levelTime').textContent = Math.round(this.timer);
+                
+                if (this.currentLevel >= this.totalLevels) {
+                    this.victory();
+                } else {
+                    document.getElementById('levelCompleteScreen').classList.remove('hidden');
+                }
+            }
+
+            // 游戏胜利
+            victory() {
+                this.state = GameState.VICTORY;
+                document.getElementById('victoryTime').textContent = Math.round(this.totalTime);
+                document.getElementById('victoryScreen').classList.remove('hidden');
+            }
+
+            // 游戏失败
+            gameOver() {
+                this.state = GameState.DEFEAT;
+                document.getElementById('defeatScreen').classList.remove('hidden');
+            }
+
+            // 隐藏所有界面
+            hideAllScreens() {
+                document.getElementById('startScreen').classList.add('hidden');
+                document.getElementById('levelCompleteScreen').classList.add('hidden');
+                document.getElementById('victoryScreen').classList.add('hidden');
+                document.getElementById('defeatScreen').classList.add('hidden');
+            }
+
+            // 更新UI
+            updateUI() {
+                document.getElementById('level').textContent = this.currentLevel;
+                document.getElementById('timer').textContent = Math.round(this.timer);
+                document.getElementById('total-time').textContent = Math.round(this.totalTime);
+            }
+
+            // 渲染游戏
+            render() {
+                // 清空画布
+                this.ctx.fillStyle = CONFIG.BACKGROUND_COLOR;
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                // 渲染迷宫
+                this.maze.render(this.ctx);
+
+                // 渲染小球
+                this.ball.render(this.ctx);
+            }
+        }
+
+        // ========== 迷宫类 ==========
+        class Maze {
+            constructor(level) {
+                this.level = level;
+                this.cols = 15;
+                this.rows = 15;
+                this.grid = [];
+                this.traps = [];
+                this.startX = 1;
+                this.startY = 1;
+                this.goalX = 13;
+                this.goalY = 13;
+
+                this.generateMaze();
+            }
+
+            // 生成迷宫
+            generateMaze() {
+                // 初始化所有格子为墙
+                for (let y = 0; y < this.rows; y++) {
+                    this.grid[y] = [];
+                    for (let x = 0; x < this.cols; x++) {
+                        this.grid[y][x] = 1; // 1 = 墙
+                    }
+                }
+
+                // 根据关卡使用预定义的迷宫
+                if (this.level === 1) {
+                    this.generateLevel1();
+                } else if (this.level === 2) {
+                    this.generateLevel2();
+                } else {
+                    this.generateLevel3();
+                }
+
+                // 生成陷阱
+                this.generateTraps();
+            }
+
+            // 第一关 - 简单迷宫
+            generateLevel1() {
+                // 起点和终点
+                this.grid[1][1] = 0;
+                this.grid[13][13] = 0;
+                this.goalX = 13;
+                this.goalY = 13;
+
+                // 创建简单的路径
+                for (let x = 1; x <= 13; x++) this.grid[1][x] = 0;
+                for (let y = 1; y <= 5; y++) this.grid[y][13] = 0;
+                for (let x = 3; x <= 13; x++) this.grid[5][x] = 0;
+                for (let y = 5; y <= 9; y++) this.grid[y][3] = 0;
+                for (let x = 3; x <= 11; x++) this.grid[9][x] = 0;
+                for (let y = 9; y <= 13; y++) this.grid[y][11] = 0;
+                for (let x = 11; x <= 13; x++) this.grid[13][x] = 0;
+            }
+
+            // 第二关 - 中等难度迷宫
+            generateLevel2() {
+                this.grid[1][1] = 0;
+                this.grid[13][13] = 0;
+                this.goalX = 13;
+                this.goalY = 13;
+
+                // 更复杂的路径
+                // 顶部区域
+                for (let x = 1; x <= 5; x++) this.grid[1][x] = 0;
+                for (let y = 1; y <= 5; y++) this.grid[y][5] = 0;
+                for (let x = 1; x <= 5; x++) this.grid[5][x] = 0;
+                for (let y = 3; y <= 5; y++) this.grid[y][1] = 0;
+
+                // 中间区域
+                for (let y = 3; y <= 7; y++) this.grid[y][7] = 0;
+                for (let x = 5; x <= 11; x++) this.grid[7][x] = 0;
+                for (let y = 5; y <= 7; y++) this.grid[y][11] = 0;
+                for (let x = 7; x <= 11; x++) this.grid[5][x] = 0;
+
+                // 底部区域
+                for (let y = 7; y <= 11; y++) this.grid[y][9] = 0;
+                for (let x = 9; x <= 13; x++) this.grid[11][x] = 0;
+                for (let y = 11; y <= 13; y++) this.grid[y][13] = 0;
+            }
+
+            // 第三关 - 高难度迷宫
+            generateLevel3() {
+                this.grid[1][1] = 0;
+                this.grid[13][13] = 0;
+                this.goalX = 13;
+                this.goalY = 13;
+
+                // 非常复杂的迷宫
+                // 第一行
+                for (let x = 1; x <= 3; x++) this.grid[1][x] = 0;
+                for (let x = 7; x <= 9; x++) this.grid[1][x] = 0;
+                for (let x = 11; x <= 13; x++) this.grid[1][x] = 0;
+
+                // 第二列
+                for (let y = 1; y <= 3; y++) this.grid[y][3] = 0;
+                for (let y = 5; y <= 7; y++) this.grid[y][3] = 0;
+                for (let y = 9; y <= 11; y++) this.grid[y][3] = 0;
+
+                // 第三行
+                for (let x = 3; x <= 5; x++) this.grid[3][x] = 0;
+                for (let x = 7; x <= 9; x++) this.grid[3][x] = 0;
+                for (let x = 11; x <= 13; x++) this.grid[3][x] = 0;
+
+                // 第六列
+                for (let y = 3; y <= 5; y++) this.grid[y][5] = 0;
+                for (let y = 7; y <= 9; y++) this.grid[y][5] = 0;
+                for (let y = 11; y <= 13; y++) this.grid[y][5] = 0;
+
+                // 第五行
+                for (let x = 1; x <= 3; x++) this.grid[5][x] = 0;
+                for (let x = 5; x <= 7; x++) this.grid[5][x] = 0;
+                for (let x = 9; x <= 11; x++) this.grid[5][x] = 0;
+
+                // 第八列
+                for (let y = 1; y <= 3; y++) this.grid[y][7] = 0;
+                for (let y = 5; y <= 7; y++) this.grid[y][7] = 0;
+                for (let y = 9; y <= 11; y++) this.grid[y][7] = 0;
+
+                // 第七行
+                for (let x = 7; x <= 9; x++) this.grid[7][x] = 0;
+                for (let x = 11; x <= 13; x++) this.grid[7][x] = 0;
+
+                // 第十列
+                for (let y = 1; y <= 3; y++) this.grid[y][9] = 0;
+                for (let y = 5; y <= 7; y++) this.grid[y][9] = 0;
+                for (let y = 9; y <= 11; y++) this.grid[y][9] = 0;
+
+                // 第九行
+                for (let x = 1; x <= 3; x++) this.grid[9][x] = 0;
+                for (let x = 5; x <= 7; x++) this.grid[9][x] = 0;
+                for (let x = 9; x <= 11; x++) this.grid[9][x] = 0;
+
+                // 第十二列
+                for (let y = 1; y <= 3; y++) this.grid[y][11] = 0;
+                for (let y = 5; y <= 7; y++) this.grid[y][11] = 0;
+                for (let y = 9; y <= 13; y++) this.grid[y][11] = 0;
+
+                // 第十一行
+                for (let x = 3; x <= 5; x++) this.grid[11][x] = 0;
+                for (let x = 7; x <= 9; x++) this.grid[11][x] = 0;
+                for (let x = 11; x <= 13; x++) this.grid[11][x] = 0;
+
+                // 第十三行
+                for (let x = 5; x <= 11; x++) this.grid[13][x] = 0;
+                for (let x = 11; x <= 13; x++) this.grid[13][x] = 0;
+            }
+
+            // 生成陷阱
+            generateTraps() {
+                this.traps = [];
+                const trapCount = this.level * 2; // 关卡越高陷阱越多
+
+                // 收集所有通路格子（排除起点和终点）
+                const pathCells = [];
+                for (let y = 0; y < this.rows; y++) {
+                    for (let x = 0; x < this.cols; x++) {
+                        if (this.grid[y][x] === 0 && 
+                            !(x === this.startX && y === this.startY) &&
+                            !(x === this.goalX && y === this.goalY)) {
+                            pathCells.push({ x, y });
+                        }
+                    }
+                }
+
+                // 随机选择陷阱位置
+                for (let i = 0; i < trapCount && pathCells.length > 0; i++) {
+                    const index = Math.floor(Math.random() * pathCells.length);
+                    this.traps.push(pathCells.splice(index, 1)[0]);
+                }
+            }
+
+            // 检查是否是墙
+            isWall(x, y) {
+                if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) return true;
+                return this.grid[y][x] === 1;
+            }
+
+            // 检查是否是陷阱
+            isTrap(x, y) {
+                return this.traps.some(trap => trap.x === x && trap.y === y);
+            }
+
+            // 检查是否是终点
+            isGoal(x, y) {
+                return x === this.goalX && y === this.goalY;
+            }
+
+            // 渲染迷宫
+            render(ctx) {
+                // 渲染墙壁和通路
+                for (let y = 0; y < this.rows; y++) {
+                    for (let x = 0; x < this.cols; x++) {
+                        const px = x * CONFIG.CELL_SIZE;
+                        const py = y * CONFIG.CELL_SIZE;
+
+                        if (this.grid[y][x] === 1) {
+                            // 绘制墙壁
+                            ctx.fillStyle = CONFIG.WALL_COLOR;
+                            ctx.fillRect(px, py, CONFIG.CELL_SIZE, CONFIG.CELL_SIZE);
+                            
+                            // 墙壁边框
+                            ctx.strokeStyle = '#222';
+                            ctx.lineWidth = 1;
+                            ctx.strokeRect(px, py, CONFIG.CELL_SIZE, CONFIG.CELL_SIZE);
+                        }
+                    }
+                }
+
+                // 渲染陷阱
+                ctx.fillStyle = CONFIG.TRAP_COLOR;
+                for (const trap of this.traps) {
+                    const px = trap.x * CONFIG.CELL_SIZE + CONFIG.CELL_SIZE / 2;
+                    const py = trap.y * CONFIG.CELL_SIZE + CONFIG.CELL_SIZE / 2;
+                    
+                    // 绘制红色陷阱（方形带圆角）
+                    ctx.fillStyle = CONFIG.TRAP_COLOR;
+                    const trapSize = CONFIG.CELL_SIZE * 0.6;
+                    const trapX = px - trapSize / 2;
+                    const trapY = py - trapSize / 2;
+                    
+                    // 圆角矩形
+                    const radius = 5;
+                    ctx.beginPath();
+                    ctx.moveTo(trapX + radius, trapY);
+                    ctx.lineTo(trapX + trapSize - radius, trapY);
+                    ctx.quadraticCurveTo(trapX + trapSize, trapY, trapX + trapSize, trapY + radius);
+                    ctx.lineTo(trapX + trapSize, trapY + trapSize - radius);
+                    ctx.quadraticCurveTo(trapX + trapSize, trapY + trapSize, trapX + trapSize - radius, trapY + trapSize);
+                    ctx.lineTo(trapX + radius, trapY + trapSize);
+                    ctx.quadraticCurveTo(trapX, trapY + trapSize, trapX, trapY + trapSize - radius);
+                    ctx.lineTo(trapX, trapY + radius);
+                    ctx.quadraticCurveTo(trapX, trapY, trapX + radius, trapY);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // 陷阱内部的骷髅标志
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '16px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('☠', px, py);
+                }
+
+                // 渲染终点
+                const goalPx = this.goalX * CONFIG.CELL_SIZE + CONFIG.CELL_SIZE / 2;
+                const goalPy = this.goalY * CONFIG.CELL_SIZE + CONFIG.CELL_SIZE / 2;
+                
+                // 绘制绿色终点（圆形）
+                ctx.fillStyle = CONFIG.GOAL_COLOR;
+                ctx.beginPath();
+                ctx.arc(goalPx, goalPy, CONFIG.CELL_SIZE * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 终点内部的旗帜标志
+                ctx.fillStyle = '#fff';
+                ctx.font = '16px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🚩', goalPx, goalPy);
+            }
+        }
+
+        // ========== 小球类 ==========
+        class Ball {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+            }
+
+            // 渲染小球
+            render(ctx) {
+                // 阴影效果
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.beginPath();
+                ctx.arc(this.x + 3, this.y + 3, CONFIG.BALL_RADIUS, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 主体
+                const gradient = ctx.createRadialGradient(
+                    this.x - 5, this.y - 5, 2,
+                    this.x, this.y, CONFIG.BALL_RADIUS
+                );
+                gradient.addColorStop(0, '#60a5fa');
+                gradient.addColorStop(1, CONFIG.BALL_COLOR);
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, CONFIG.BALL_RADIUS, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 高光效果
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.beginPath();
+                ctx.arc(this.x - 5, this.y - 5, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // ========== 全局游戏实例 ==========
+        let game = null;
+
+        // 开始游戏
+        function startGame() {
+            game = new Game();
+            game.start();
+        }
+
+        // 下一关
+        function nextLevel() {
+            if (game) {
+                game.nextLevel();
+            }
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            startGame();
+        }
+
+        // 重新开始当前关卡
+        function restartLevel() {
+            if (game) {
+                game.restartLevel();
+            }
+        }
+    </script>
+</body>
+</html>
